@@ -1,0 +1,21 @@
+services:
+  ha-admin-mcp:
+    image: ghcr.io/koolsb/ha-admin-mcp:latest
+    # Or build locally:
+    # build: .
+    ports:
+      - "3000:3000"
+    environment:
+      # Base URL of your Home Assistant instance
+      HASS_URL: "http://homeassistant.local:8123"
+      # Long-lived access token for an ADMIN user (Profile -> Security)
+      HASS_TOKEN: "eyJhbGciOi..."
+      # Optional: require this bearer token on inbound /mcp requests
+      # MCP_AUTH_TOKEN: "change-me"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s

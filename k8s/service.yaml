@@ -1,0 +1,17 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ha-admin-mcp
+  namespace: default
+  labels:
+    app: ha-admin-mcp
+spec:
+  selector:
+    app: ha-admin-mcp
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+      protocol: TCP
+  type: ClusterIP

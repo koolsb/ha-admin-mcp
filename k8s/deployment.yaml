@@ -1,0 +1,96 @@
+---
+# Secret — store HASS_URL, HASS_TOKEN, and (optionally) MCP_AUTH_TOKEN as
+# Kubernetes secrets. Create with:
+#   kubectl create secret generic ha-admin-mcp \
+#     --from-literal=HASS_URL=http://homeassistant.home-automation.svc.cluster.local:8123 \
+#     --from-literal=HASS_TOKEN=<long-lived admin token> \
+#     --from-literal=MCP_AUTH_TOKEN=<random inbound bearer token>
+#
+# These manifests are reference examples — in a GitOps repo, prefer a
+# SealedSecret/ExternalSecret over a plain Secret.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ha-admin-mcp
+  namespace: default
+type: Opaque
+# stringData:
+#   HASS_URL: "http://homeassistant.home-automation.svc.cluster.local:8123"
+#   HASS_TOKEN: "eyJhbGciOi..."
+#   MCP_AUTH_TOKEN: "change-me"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ha-admin-mcp
+  namespace: default
+  labels:
+    app: ha-admin-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ha-admin-mcp
+  template:
+    metadata:
+      labels:
+        app: ha-admin-mcp
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+        - name: ha-admin-mcp
+          image: ghcr.io/koolsb/ha-admin-mcp:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3000
+              name: http
+              protocol: TCP
+          env:
+            - name: HASS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ha-admin-mcp
+                  key: HASS_URL
+            - name: HASS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ha-admin-mcp
+                  key: HASS_TOKEN
+            - name: MCP_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ha-admin-mcp
+                  key: MCP_AUTH_TOKEN
+                  optional: true
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
